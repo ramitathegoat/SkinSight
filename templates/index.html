@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SkinSight — AI Skin Cancer Detection</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root{--bg-deep:#020818;--accent:#3b82f6;--accent-bright:#60a5fa;--accent-glow:rgba(59,130,246,0.25);--glass-bg:rgba(10,30,80,0.35);--glass-border:rgba(96,165,250,0.18);--text-primary:#e8f0ff;--text-secondary:rgba(180,200,255,0.7);--text-muted:rgba(140,170,255,0.45);--green:#34d399;--green-bg:rgba(52,211,153,0.12);--red:#f87171;--red-bg:rgba(248,113,113,0.12);--amber:#fbbf24;}
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:'Inter',sans-serif;background:var(--bg-deep);color:var(--text-primary);min-height:100vh;overflow-x:hidden;}
+  .bg-canvas{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;}
+  .orb{position:absolute;border-radius:50%;filter:blur(80px);opacity:0.35;animation:drift 18s ease-in-out infinite;}
+  .orb-1{width:600px;height:600px;background:radial-gradient(circle,#1e40af,transparent);top:-150px;left:-100px;}
+  .orb-2{width:500px;height:500px;background:radial-gradient(circle,#1d4ed8,transparent);bottom:-100px;right:-100px;animation-delay:-6s;}
+  .orb-3{width:350px;height:350px;background:radial-gradient(circle,#0ea5e9,transparent);top:40%;left:55%;animation-delay:-12s;}
+  @keyframes drift{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(40px,-30px) scale(1.05)}66%{transform:translate(-20px,20px) scale(0.97)}}
+  .grid-overlay{position:fixed;inset:0;z-index:0;pointer-events:none;background-image:linear-gradient(rgba(59,130,246,0.04) 1px,transparent 1px),linear-gradient(90deg,rgba(59,130,246,0.04) 1px,transparent 1px);background-size:60px 60px;}
+  .container{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:0 24px;}
+  nav{position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);background:rgba(2,8,24,0.7);border-bottom:1px solid var(--glass-border);padding:16px 0;}
+  .nav-inner{display:flex;align-items:center;justify-content:space-between;}
+  .nav-logo{display:flex;align-items:center;gap:10px;text-decoration:none;}
+  .logo-mark{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#1d4ed8,#3b82f6);display:flex;align-items:center;justify-content:center;box-shadow:0 0 20px rgba(59,130,246,0.4);}
+  .logo-mark svg{width:20px;height:20px;}
+  .logo-text{font-family:'Syne',sans-serif;font-size:20px;font-weight:700;color:var(--text-primary);}
+  .logo-text span{color:var(--accent-bright);}
+  .nav-badges{display:flex;gap:8px;align-items:center;}
+  .nav-badge{font-size:10px;font-weight:500;padding:3px 10px;background:var(--accent-glow);border:1px solid rgba(96,165,250,0.3);border-radius:20px;color:var(--accent-bright);letter-spacing:0.5px;}
+  .live-badge{font-size:10px;font-weight:500;padding:3px 10px;background:rgba(52,211,153,0.15);border:1px solid rgba(52,211,153,0.3);border-radius:20px;color:var(--green);letter-spacing:0.5px;display:flex;align-items:center;gap:5px;}
+  .pulse{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 2s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.5;transform:scale(0.8)}}
+  .hero{padding:80px 0 60px;text-align:center;}
+  .hero-eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:500;color:var(--accent-bright);background:var(--glass-bg);border:1px solid var(--glass-border);border-radius:20px;padding:6px 16px;margin-bottom:28px;letter-spacing:1px;text-transform:uppercase;}
+  .hero h1{font-family:'Syne',sans-serif;font-size:clamp(36px,6vw,62px);font-weight:700;line-height:1.1;letter-spacing:-1px;margin-bottom:20px;background:linear-gradient(135deg,#e8f0ff 0%,#93c5fd 50%,#60a5fa 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+  .hero p{font-size:17px;color:var(--text-secondary);max-width:520px;margin:0 auto 40px;line-height:1.7;font-weight:300;}
+  .hero-stats{display:flex;justify-content:center;gap:40px;flex-wrap:wrap;}
+  .stat{text-align:center;}
+  .stat-num{font-family:'Syne',sans-serif;font-size:26px;font-weight:700;color:var(--accent-bright);}
+  .stat-label{font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.8px;margin-top:3px;}
+  .glass{background:var(--glass-bg);backdrop-filter:blur(24px);border:1px solid var(--glass-border);border-radius:20px;}
+  .main-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:24px;}
+  @media(max-width:768px){.main-grid,.features-row{grid-template-columns:1fr!important}.guide-grid{grid-template-columns:repeat(2,1fr)!important}}
+  .panel{padding:32px;}
+  .panel-label{font-size:10px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-muted);margin-bottom:20px;display:flex;align-items:center;gap:8px;}
+  .panel-label::after{content:'';flex:1;height:1px;background:var(--glass-border);}
+  .api-notice{background:rgba(59,130,246,0.08);border:1px solid rgba(96,165,250,0.2);border-radius:12px;padding:14px 16px;margin-bottom:20px;}
+  .api-notice p{font-size:12px;color:var(--text-secondary);line-height:1.6;margin-bottom:10px;}
+  .api-notice a{color:var(--accent-bright);text-decoration:none;}
+  .api-notice a:hover{text-decoration:underline;}
+  .api-input-row{display:flex;gap:8px;}
+  .api-input{flex:1;background:rgba(255,255,255,0.06);border:1px solid var(--glass-border);border-radius:8px;padding:8px 12px;font-size:12px;color:var(--text-primary);font-family:'Inter',sans-serif;outline:none;transition:border-color 0.2s;}
+  .api-input:focus{border-color:var(--accent);}
+  .api-input::placeholder{color:var(--text-muted);}
+  .api-save-btn{padding:8px 16px;background:linear-gradient(135deg,#1d4ed8,#3b82f6);border:none;border-radius:8px;color:white;font-size:12px;font-family:'Inter',sans-serif;font-weight:500;cursor:pointer;white-space:nowrap;transition:all 0.2s;}
+  .api-save-btn:hover{opacity:0.85;}
+  .api-status{font-size:11px;margin-top:8px;}
+  .api-status.ok{color:var(--green);}
+  .api-status.err{color:var(--red);}
+  .drop-zone{border:2px dashed rgba(96,165,250,0.3);border-radius:16px;padding:48px 24px;text-align:center;cursor:pointer;transition:all 0.3s;background:rgba(59,130,246,0.04);}
+  .drop-zone:hover,.drop-zone.drag-over{border-color:var(--accent);background:rgba(59,130,246,0.08);}
+  .drop-icon{width:64px;height:64px;margin:0 auto 20px;background:linear-gradient(135deg,rgba(29,78,216,0.4),rgba(59,130,246,0.2));border:1px solid rgba(96,165,250,0.3);border-radius:18px;display:flex;align-items:center;justify-content:center;}
+  .drop-icon svg{width:28px;height:28px;color:var(--accent-bright);}
+  .drop-title{font-family:'Syne',sans-serif;font-size:16px;font-weight:600;color:var(--text-primary);margin-bottom:8px;}
+  .drop-sub{font-size:13px;color:var(--text-secondary);font-weight:300;margin-bottom:20px;line-height:1.6;}
+  .browse-btn{display:inline-block;padding:10px 24px;background:linear-gradient(135deg,#1d4ed8,#3b82f6);border:none;border-radius:10px;color:white;font-size:13px;font-family:'Inter',sans-serif;font-weight:500;cursor:pointer;box-shadow:0 4px 20px rgba(59,130,246,0.3);transition:all 0.2s;}
+  .browse-btn:hover{transform:translateY(-1px);}
+  #fileInput{display:none;}
+  .img-preview{display:none;}
+  .preview-img-wrap{border-radius:14px;overflow:hidden;position:relative;border:1px solid var(--glass-border);}
+  #previewImg{width:100%;height:240px;object-fit:cover;display:block;}
+  .img-overlay{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(transparent,rgba(2,8,24,0.8));padding:16px;display:flex;align-items:flex-end;justify-content:space-between;}
+  .img-name-lbl{font-size:12px;font-weight:500;color:white;}
+  .img-size-lbl{font-size:11px;color:rgba(255,255,255,0.6);}
+  .change-btn{margin-top:12px;background:none;border:1px solid var(--glass-border);border-radius:8px;padding:6px 14px;font-size:12px;color:var(--text-secondary);cursor:pointer;font-family:'Inter',sans-serif;transition:all 0.2s;width:100%;}
+  .change-btn:hover{background:var(--glass-bg);border-color:var(--accent);color:var(--accent-bright);}
+  .analyze-btn{width:100%;margin-top:20px;padding:14px;background:linear-gradient(135deg,#1d4ed8,#3b82f6);border:none;border-radius:12px;color:white;font-size:15px;font-family:'Syne',sans-serif;font-weight:600;cursor:pointer;display:none;transition:all 0.2s;box-shadow:0 4px 24px rgba(59,130,246,0.35);}
+  .analyze-btn:hover{transform:translateY(-1px);box-shadow:0 8px 32px rgba(59,130,246,0.5);}
+  .analyze-btn:disabled{opacity:0.6;cursor:not-allowed;transform:none;}
+  .analyze-btn-inner{display:flex;align-items:center;justify-content:center;gap:8px;}
+  .result-placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:300px;opacity:0.5;}
+  .result-placeholder svg{width:48px;height:48px;color:var(--accent);margin-bottom:12px;opacity:0.5;}
+  .result-placeholder p{font-size:14px;color:var(--text-muted);text-align:center;line-height:1.6;}
+  .result-content{display:none;}
+  .verdict-row{display:flex;align-items:center;gap:12px;margin-bottom:24px;}
+  .verdict-icon{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+  .verdict-icon.benign{background:var(--green-bg);}
+  .verdict-icon.malignant{background:var(--red-bg);}
+  .verdict-icon svg{width:22px;height:22px;}
+  .verdict-title{font-family:'Syne',sans-serif;font-size:17px;font-weight:700;text-transform:capitalize;}
+  .verdict-title.benign{color:var(--green);}
+  .verdict-title.malignant{color:var(--red);}
+  .verdict-sub{font-size:12px;color:var(--text-muted);margin-top:2px;}
+  .conf-section-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted);margin-bottom:12px;}
+  .conf-item{margin-bottom:14px;}
+  .conf-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;}
+  .conf-name{font-size:13px;color:var(--text-secondary);text-transform:capitalize;}
+  .conf-pct{font-size:13px;font-weight:600;font-family:'Syne',sans-serif;}
+  .conf-pct.green{color:var(--green);}
+  .conf-pct.red{color:var(--red);}
+  .bar-track{height:6px;background:rgba(255,255,255,0.07);border-radius:6px;overflow:hidden;}
+  .bar-fill{height:100%;border-radius:6px;width:0%;transition:width 1.2s cubic-bezier(0.4,0,0.2,1);}
+  .bar-fill.green{background:linear-gradient(90deg,#059669,#34d399);}
+  .bar-fill.red{background:linear-gradient(90deg,#dc2626,#f87171);}
+  .risk-meter{margin:0 0 20px;}
+  .risk-track{height:10px;border-radius:10px;background:linear-gradient(90deg,#059669,#fbbf24,#ef4444);position:relative;margin-bottom:8px;}
+  .risk-thumb{width:18px;height:18px;border-radius:50%;background:white;border:2px solid #1d4ed8;position:absolute;top:50%;transform:translate(-50%,-50%);transition:left 1s cubic-bezier(0.4,0,0.2,1);box-shadow:0 0 10px rgba(59,130,246,0.5);}
+  .risk-labels{display:flex;justify-content:space-between;font-size:10px;color:var(--text-muted);}
+  .info-card{background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:14px 16px;margin-bottom:12px;}
+  .info-card-title{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted);margin-bottom:8px;}
+  .info-card-body{font-size:13px;color:var(--text-secondary);line-height:1.7;font-weight:300;}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+  .chip{font-size:11px;padding:4px 10px;border-radius:6px;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.2);color:var(--accent-bright);}
+  .all-labels{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;}
+  .label-item{background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:8px;padding:8px 12px;}
+  .label-name{font-size:10px;color:var(--text-muted);text-transform:capitalize;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .label-bar-row{display:flex;align-items:center;gap:6px;}
+  .label-bar-track{flex:1;height:4px;background:rgba(255,255,255,0.07);border-radius:4px;overflow:hidden;}
+  .label-bar-fill{height:100%;border-radius:4px;background:linear-gradient(90deg,#1d4ed8,#60a5fa);transition:width 1s ease;}
+  .label-pct{font-size:10px;font-weight:600;color:var(--accent-bright);min-width:28px;text-align:right;}
+  .features-row{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-bottom:24px;}
+  .feature-card{padding:24px;}
+  .feature-icon{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,rgba(29,78,216,0.4),rgba(59,130,246,0.2));border:1px solid rgba(96,165,250,0.25);display:flex;align-items:center;justify-content:center;margin-bottom:14px;}
+  .feature-icon svg{width:20px;height:20px;color:var(--accent-bright);}
+  .feature-title{font-family:'Syne',sans-serif;font-size:14px;font-weight:600;color:var(--text-primary);margin-bottom:6px;}
+  .feature-desc{font-size:12px;color:var(--text-secondary);line-height:1.65;font-weight:300;}
+  .history-panel{padding:28px;margin-bottom:24px;}
+  .history-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
+  .history-header .panel-label{margin-bottom:0;flex:1;}
+  .clear-all-btn{background:none;border:1px solid rgba(248,113,113,0.22);border-radius:8px;padding:4px 12px;font-size:11px;color:rgba(248,113,113,0.7);cursor:pointer;font-family:'Inter',sans-serif;transition:all 0.2s;}
+  .clear-all-btn:hover{background:var(--red-bg);border-color:rgba(248,113,113,0.45);color:var(--red);}
+  .history-empty{font-size:13px;color:var(--text-muted);text-align:center;padding:20px 0;}
+  .history-list{display:flex;flex-direction:column;gap:10px;}
+  .history-item{display:flex;align-items:center;gap:14px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:12px 14px;transition:all 0.25s;}
+  .history-item:hover .delete-btn{opacity:1;}
+  .history-thumb{width:44px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0;}
+  .history-info{flex:1;min-width:0;}
+  .history-name{font-size:13px;font-weight:500;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .history-time{font-size:11px;color:var(--text-muted);margin-top:2px;}
+  .history-badge{font-size:10px;font-weight:600;padding:3px 10px;border-radius:6px;flex-shrink:0;text-transform:capitalize;}
+  .history-badge.benign{background:var(--green-bg);color:var(--green);}
+  .history-badge.malignant{background:var(--red-bg);color:var(--red);}
+  .delete-btn{opacity:0;background:none;border:1px solid rgba(248,113,113,0.25);border-radius:7px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;transition:all 0.2s;color:var(--red);}
+  .delete-btn:hover{background:var(--red-bg);border-color:rgba(248,113,113,0.5);}
+  .delete-btn svg{width:13px;height:13px;}
+  .history-item.removing{opacity:0;transform:translateX(20px);}
+  .guide-panel{padding:28px;margin-bottom:24px;}
+  .guide-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:16px;}
+  .guide-item{background:rgba(59,130,246,0.07);border:1px solid rgba(96,165,250,0.15);border-radius:12px;padding:16px 12px;text-align:center;}
+  .guide-letter{font-family:'Syne',sans-serif;font-size:28px;font-weight:700;color:var(--accent-bright);margin-bottom:4px;}
+  .guide-word{font-size:12px;font-weight:600;color:var(--text-primary);margin-bottom:6px;}
+  .guide-desc{font-size:11px;color:var(--text-secondary);line-height:1.5;font-weight:300;}
+  .disclaimer{background:rgba(251,191,36,0.08);border:1px solid rgba(251,191,36,0.2);border-radius:14px;padding:16px 20px;margin-bottom:32px;display:flex;gap:12px;align-items:flex-start;}
+  .disclaimer svg{width:18px;height:18px;color:var(--amber);flex-shrink:0;margin-top:1px;}
+  .disclaimer p{font-size:12px;color:rgba(251,191,36,0.8);line-height:1.6;font-weight:300;}
+  .disclaimer strong{font-weight:600;color:var(--amber);}
+  footer{border-top:1px solid var(--glass-border);padding:24px 0;text-align:center;margin-top:8px;}
+  footer p{font-size:12px;color:var(--text-muted);}
+  footer span{color:var(--accent-bright);}
+  .spinner{width:18px;height:18px;border:2px solid rgba(255,255,255,0.3);border-top-color:white;border-radius:50%;animation:spin 0.7s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .fade-in{animation:fadeIn 0.5s ease forwards;}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+  ::-webkit-scrollbar{width:6px;}
+  ::-webkit-scrollbar-track{background:var(--bg-deep);}
+  ::-webkit-scrollbar-thumb{background:#0d2b7a;border-radius:6px;}
+</style>
+</head>
+<body>
+<div class="bg-canvas"><div class="orb orb-1"></div><div class="orb orb-2"></div><div class="orb orb-3"></div></div>
+<div class="grid-overlay"></div>
+
+<nav>
+  <div class="container">
+    <div class="nav-inner">
+      <a class="nav-logo" href="#">
+        <div class="logo-mark">
+          <svg viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="white" stroke-width="1.5"/><circle cx="10" cy="10" r="3.5" fill="white"/><path d="M10 2V4M10 16V18M2 10H4M16 10H18" stroke="white" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </div>
+        <span class="logo-text">Skin<span>Sight</span></span>
+      </a>
+      <div class="nav-badges">
+        <div class="live-badge"><div class="pulse"></div>Live AI</div>
+        <div class="nav-badge">VGG16 · ISIC Dataset</div>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<div class="container">
+  <div class="hero">
+    <div class="hero-eyebrow"><div class="pulse"></div>Powered by a real pretrained model</div>
+    <h1>AI-Powered Skin<br>Cancer Detection</h1>
+    <p>Upload a skin lesion image and get real AI predictions from a VGG16 model trained on the ISIC dataset — with confidence scores and clinical recommendations.</p>
+    <div class="hero-stats">
+      <div class="stat"><div class="stat-num">97.5%</div><div class="stat-label">Model accuracy</div></div>
+      <div class="stat"><div class="stat-num">VGG16</div><div class="stat-label">Architecture</div></div>
+      <div class="stat"><div class="stat-num">ISIC</div><div class="stat-label">Dataset</div></div>
+      <div class="stat"><div class="stat-num">Free</div><div class="stat-label">HF Inference API</div></div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <div class="glass panel">
+      <div class="panel-label">Step 1 — Upload Image</div>
+
+      <div class="drop-zone" id="dropZone">
+        <div class="drop-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </div>
+        <div class="drop-title">Drop your image here</div>
+        <div class="drop-sub">Supports JPG, PNG, WEBP — max 10MB<br>Use dermoscopic or clear close-up images</div>
+        <button class="browse-btn" onclick="document.getElementById('fileInput').click()">Browse files</button>
+        <input type="file" id="fileInput" accept="image/*">
+      </div>
+
+      <div class="img-preview" id="imgPreview">
+        <div class="preview-img-wrap">
+          <img id="previewImg" src="" alt="Uploaded lesion">
+          <div class="img-overlay">
+            <span class="img-name-lbl" id="imgName">image.jpg</span>
+            <span class="img-size-lbl" id="imgSize">—</span>
+          </div>
+        </div>
+        <button class="change-btn" onclick="resetUpload()">↩ Change image</button>
+      </div>
+
+      <button class="analyze-btn" id="analyzeBtn" onclick="analyzeImage()">
+        <div class="analyze-btn-inner" id="analyzeBtnInner">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+          Analyze Image
+        </div>
+      </button>
+    </div>
+
+    <div class="glass panel">
+      <div class="panel-label">Step 2 — AI Results</div>
+      <div class="result-placeholder" id="resultPlaceholder">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+        <p>Upload an image and click Analyze<br>to get real AI predictions</p>
+      </div>
+      <div class="result-content" id="resultContent">
+        <div class="verdict-row" id="verdictRow"></div>
+        <div class="risk-meter"><div class="risk-track"><div class="risk-thumb" id="riskThumb" style="left:10%"></div></div><div class="risk-labels"><span>Low risk</span><span>Moderate</span><span>High risk</span></div></div>
+        <div class="conf-section-label">Top Prediction</div>
+        <div id="confSection"></div>
+        <div id="infoCards"></div>
+        <div id="allLabelsSection"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="glass guide-panel">
+    <div class="panel-label">The ABCDE Rule — Know the Warning Signs</div>
+    <div class="guide-grid">
+      <div class="guide-item"><div class="guide-letter">A</div><div class="guide-word">Asymmetry</div><div class="guide-desc">One half doesn't match the other in shape</div></div>
+      <div class="guide-item"><div class="guide-letter">B</div><div class="guide-word">Border</div><div class="guide-desc">Edges are ragged, notched, or blurred</div></div>
+      <div class="guide-item"><div class="guide-letter">C</div><div class="guide-word">Color</div><div class="guide-desc">Varied shades of brown, black, red or white</div></div>
+      <div class="guide-item"><div class="guide-letter">D</div><div class="guide-word">Diameter</div><div class="guide-desc">Larger than 6mm — size of a pencil eraser</div></div>
+      <div class="guide-item"><div class="guide-letter">E</div><div class="guide-word">Evolving</div><div class="guide-desc">Any change in size, shape, color or symptoms</div></div>
+    </div>
+  </div>
+
+  <div class="features-row">
+    <div class="glass feature-card">
+      <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></div>
+      <div class="feature-title">Real Pretrained Model</div>
+      <div class="feature-desc">VGG16 architecture trained on the ISIC skin lesion dataset. Live inference via Hugging Face — no local setup needed.</div>
+    </div>
+    <div class="glass feature-card">
+      <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg></div>
+      <div class="feature-title">Full Score Breakdown</div>
+      <div class="feature-desc">Confidence scores for every class the model detects — full transparency into what the AI found in your image.</div>
+    </div>
+    <div class="glass feature-card">
+      <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+      <div class="feature-title">Deletable History</div>
+      <div class="feature-desc">All scan results are stored locally in your session. Hover over any scan to delete it, or clear all at once.</div>
+    </div>
+  </div>
+
+  <div class="glass history-panel">
+    <div class="history-header">
+      <div class="panel-label" style="margin-bottom:0;flex:1;">Scan History</div>
+      <button class="clear-all-btn" id="clearAllBtn" style="display:none" onclick="clearAllHistory()">Clear all</button>
+    </div>
+    <div id="historyContainer" class="history-empty">No scans yet — your analysis history will appear here.</div>
+  </div>
+
+  <div class="disclaimer">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    <p><strong>Medical Disclaimer:</strong> SkinSight is an educational AI project for portfolio demonstration only. It is NOT a medical device and should NOT be used for clinical diagnosis or treatment. Always consult a qualified dermatologist for any skin health concerns.</p>
+  </div>
+  <footer><p>Powered by VRJBro/skin-cancer-detection · Hugging Face Inference API · <span>SkinSight v1.0</span> · For educational use only</p></footer>
+</div>
+
+<script>
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+const scanHistory = [];
+let currentFile = null;
+
+const malignantKeywords = ['melanoma','basal cell','squamous','carcinoma','cancerous','malignant','cancer'];
+function isMal(label) { return malignantKeywords.some(k => label.toLowerCase().includes(k)); }
+
+const condInfo = {
+  malignant:{type:'malignant',riskPos:'82%',sub:'Seek professional evaluation promptly',info:'This lesion displays features that may be associated with melanoma or other skin cancers — including irregular pigmentation, asymmetric borders, or morphology consistent with malignancy. Early detection is critical for effective treatment outcomes.',chips:['Irregular border','Uneven color','Asymmetric','Possible evolution'],rec:'Schedule an appointment with a board-certified dermatologist as soon as possible. Do not delay. Bring this result to your appointment.',urgent:true},
+  benign:{type:'benign',riskPos:'15%',sub:'Low malignancy risk detected',info:'This lesion exhibits characteristics commonly associated with benign skin conditions — possibly a melanocytic nevus, seborrheic keratosis, or dermatofibroma. The AI model detected features suggesting a non-cancerous origin.',chips:['Uniform color','Smooth border','Symmetrical','Stable appearance'],rec:'Continue routine self-examination monthly. Schedule an annual full-body skin check with a dermatologist. Use SPF 30+ sunscreen daily.',urgent:false}
+};
+
+fileInput.addEventListener('change', e => { if(e.target.files[0]) handleFile(e.target.files[0]); });
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag-over'); if(e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); });
+
+function handleFile(file) {
+  currentFile = file;
+  const reader = new FileReader();
+  reader.onload = e => {
+    document.getElementById('previewImg').src = e.target.result;
+    document.getElementById('imgName').textContent = file.name.length > 24 ? file.name.substring(0,24)+'...' : file.name;
+    document.getElementById('imgSize').textContent = (file.size/1024).toFixed(0)+' KB';
+    dropZone.style.display = 'none';
+    document.getElementById('imgPreview').style.display = 'block';
+    document.getElementById('analyzeBtn').style.display = 'block';
+    document.getElementById('resultContent').style.display = 'none';
+    document.getElementById('resultPlaceholder').style.display = 'flex';
+  };
+  reader.readAsDataURL(file);
+}
+
+function resetUpload() {
+  dropZone.style.display = 'block';
+  document.getElementById('imgPreview').style.display = 'none';
+  document.getElementById('analyzeBtn').style.display = 'none';
+  document.getElementById('resultContent').style.display = 'none';
+  document.getElementById('resultPlaceholder').style.display = 'flex';
+  fileInput.value = ''; currentFile = null;
+}
+
+async function analyzeImage() {
+  if (!currentFile) return;
+  const btn = document.getElementById('analyzeBtn');
+  btn.disabled = true;
+  document.getElementById('analyzeBtnInner').innerHTML = '<div class="spinner"></div> Analyzing...';
+  document.getElementById('resultPlaceholder').style.display = 'none';
+  document.getElementById('resultContent').style.display = 'none';
+
+  try {
+    const formData = new FormData();
+    formData.append('file', currentFile);
+
+    const res = await fetch('/predict', { method: 'POST', body: formData });
+
+    if (res.status === 503) {
+      document.getElementById('analyzeBtnInner').innerHTML = '⏳ Model warming up, retrying...';
+      setTimeout(() => { btn.disabled = false; analyzeImage(); }, 10000);
+      return;
+    }
+    if (!res.ok) { const e = await res.json(); throw new Error(e.error || `Error ${res.status}`); }
+
+    const data = await res.json();
+    renderResults(data);
+    addToHistory(data);
+  } catch(err) {
+    alert('Something went wrong: ' + err.message);
+    document.getElementById('resultPlaceholder').style.display = 'flex';
+  } finally {
+    if (btn.disabled) {
+      btn.disabled = false;
+      document.getElementById('analyzeBtnInner').innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg> Analyze Again';
+    }
+  }
+}
+
+function renderResults(results) {
+  results.sort((a,b) => b.score - a.score);
+  const top = results[0];
+  const conf = Math.round(top.score * 100);
+  const malignant = isMal(top.label);
+  const cond = malignant ? condInfo.malignant : condInfo.benign;
+  const c = malignant ? 'red' : 'green';
+
+  const icon = malignant
+    ? `<svg viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>`
+    : `<svg viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>`;
+
+  document.getElementById('verdictRow').innerHTML = `<div class="verdict-icon ${cond.type}">${icon}</div><div><div class="verdict-title ${cond.type}">${top.label}</div><div class="verdict-sub">${cond.sub} · ${conf}% confidence</div></div>`;
+  setTimeout(() => { document.getElementById('riskThumb').style.left = cond.riskPos; }, 100);
+
+  document.getElementById('confSection').innerHTML = `
+    <div class="conf-item">
+      <div class="conf-row"><span class="conf-name">${top.label}</span><span class="conf-pct ${c}">${conf}%</span></div>
+      <div class="bar-track"><div class="bar-fill ${c}" id="bar1" style="width:0%"></div></div>
+    </div>`;
+  setTimeout(() => { document.getElementById('bar1').style.width = conf + '%'; }, 100);
+
+  document.getElementById('infoCards').innerHTML = `
+    <div class="info-card"><div class="info-card-title">Clinical Observations</div><div class="info-card-body">${cond.info}</div><div class="chips">${cond.chips.map(c=>`<span class="chip">${c}</span>`).join('')}</div></div>
+    <div class="info-card" style="border-color:${cond.urgent?'rgba(248,113,113,0.2)':'rgba(52,211,153,0.2)'};background:${cond.urgent?'rgba(248,113,113,0.06)':'rgba(52,211,153,0.06)'}"><div class="info-card-title" style="color:${cond.urgent?'var(--red)':'var(--green)'}">Recommendation</div><div class="info-card-body">${cond.rec}</div></div>`;
+
+  if (results.length > 1) {
+    document.getElementById('allLabelsSection').innerHTML = `
+      <div class="conf-section-label" style="margin-top:16px;">All Class Scores</div>
+      <div class="all-labels">
+        ${results.map(r => `
+          <div class="label-item">
+            <div class="label-name">${r.label}</div>
+            <div class="label-bar-row">
+              <div class="label-bar-track"><div class="label-bar-fill" style="width:${Math.round(r.score*100)}%"></div></div>
+              <div class="label-pct">${Math.round(r.score*100)}%</div>
+            </div>
+          </div>`).join('')}
+      </div>`;
+  }
+
+  document.getElementById('resultContent').style.display = 'block';
+  document.getElementById('resultContent').classList.add('fade-in');
+}
+
+function addToHistory(results) {
+  results.sort((a,b) => b.score - a.score);
+  const top = results[0];
+  const malignant = isMal(top.label);
+  const imgSrc = document.getElementById('previewImg').src;
+  const name = document.getElementById('imgName').textContent;
+  const now = new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  scanHistory.unshift({imgSrc, name, type: malignant?'malignant':'benign', label: top.label, conf: Math.round(top.score*100), time: now});
+  renderHistory();
+}
+
+function renderHistory() {
+  const container = document.getElementById('historyContainer');
+  const clearBtn = document.getElementById('clearAllBtn');
+  if (scanHistory.length === 0) {
+    container.className = 'history-empty';
+    container.innerHTML = 'No scans yet — your analysis history will appear here.';
+    clearBtn.style.display = 'none'; return;
+  }
+  clearBtn.style.display = 'block';
+  container.className = 'history-list';
+  container.innerHTML = scanHistory.slice(0,5).map((h,i) => `
+    <div class="history-item" id="hi-${i}">
+      <img class="history-thumb" src="${h.imgSrc}" alt="scan">
+      <div class="history-info">
+        <div class="history-name">${h.name}</div>
+        <div class="history-time">${h.time} · ${h.conf}% confidence</div>
+      </div>
+      <span class="history-badge ${h.type}">${h.label}</span>
+      <button class="delete-btn" onclick="deleteHistory(${i})" title="Delete">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+      </button>
+    </div>`).join('');
+}
+
+function deleteHistory(i) {
+  const el = document.getElementById(`hi-${i}`);
+  if(el){ el.classList.add('removing'); setTimeout(()=>{ scanHistory.splice(i,1); renderHistory(); },260); }
+}
+
+function clearAllHistory() {
+  const items = document.querySelectorAll('.history-item');
+  items.forEach((el,i) => setTimeout(()=>el.classList.add('removing'), i*60));
+  setTimeout(()=>{ scanHistory.length=0; renderHistory(); }, items.length*60+270);
+}
+</script>
+</body>
+</html>

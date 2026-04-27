@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.env
+venv/
+env/
+skinsight-env/
+data/
+*.zip
+models/*.pth
+!models/.gitkeep
+.ipynb_checkpoints/
+.DS_Store
+.vscode/
+*.log
